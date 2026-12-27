@@ -44,4 +44,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Journal-App-APK
-          path: app/build/outputs/apk/debug/*.apkb
+          path: app/build/outputs/apk/debug/*.apk
