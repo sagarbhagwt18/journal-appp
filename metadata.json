@@ -1,0 +1,6 @@
+{
+  "name": "My Journal",
+  "description": "A minimal, distraction-free personal journal and notes app with calendar navigation, rich-text editing, folders, media attachments, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

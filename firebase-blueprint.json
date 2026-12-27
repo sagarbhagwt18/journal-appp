@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and writing/backup preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document path." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (private, owner-only)." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "defaultFontFamily": { "type": "string", "enum": ["SERIF", "SANS", "CLASSIC", "MONO"] },
+        "defaultFontSizeSp": { "type": "integer" },
+        "backupFrequency": { "type": "string", "enum": ["OFF", "DAILY", "WEEKLY", "MONTHLY"] },
+        "privacyLockHint": { "type": "string", "description": "Optional privacy note or reminder." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "themeMode", "defaultFontFamily", "defaultFontSizeSp", "backupFrequency", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "A daily journal entry associated with a calendar date (separate from notes).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string", "description": "Calendar date in YYYY-MM-DD format." },
+        "title": { "type": "string" },
+        "contentHtml": { "type": "string", "description": "Serialized rich-text document preserving styles, alignment, lists, and media markers." },
+        "plainTextPreview": { "type": "string" },
+        "wordCount": { "type": "integer" },
+        "fontFamily": { "type": "string", "enum": ["SERIF", "SANS", "CLASSIC", "MONO"] },
+        "fontSizeSp": { "type": "integer" },
+        "textAlign": { "type": "string", "enum": ["START", "CENTER", "END"] },
+        "attachmentCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "dateKey", "title", "contentHtml", "plainTextPreview", "wordCount", "fontFamily", "fontSizeSp", "textAlign", "attachmentCount", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "A standalone note organized inside a folder (separate from journal entries).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "folderId": { "type": "string" },
+        "title": { "type": "string" },
+        "contentHtml": { "type": "string" },
+        "plainTextPreview": { "type": "string" },
+        "wordCount": { "type": "integer" },
+        "pinned": { "type": "boolean" },
+        "fontFamily": { "type": "string", "enum": ["SERIF", "SANS", "CLASSIC", "MONO"] },
+        "fontSizeSp": { "type": "integer" },
+        "textAlign": { "type": "string", "enum": ["START", "CENTER", "END"] },
+        "attachmentCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "folderId", "title", "contentHtml", "plainTextPreview", "wordCount", "pinned", "fontFamily", "fontSizeSp", "textAlign", "attachmentCount", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Folder for organizing notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "defaultFolder": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "defaultFolder", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Attachment": {
+      "title": "Attachment",
+      "description": "Metadata record for an image or file attached to a journal entry or note (binary stored in app-private storage).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ownerType": { "type": "string", "enum": ["ENTRY", "NOTE"] },
+        "ownerId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["IMAGE", "FILE"] },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "localPath": { "type": "string" },
+        "widthFraction": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "ownerType", "ownerId", "kind", "fileName", "mimeType", "sizeBytes", "localPath", "widthFraction", "createdAt", "updatedAt"]
+    },
+    "BackupRecord": {
+      "title": "BackupRecord",
+      "description": "Audit log of real local backups and document exports performed by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "provider": { "type": "string", "enum": ["LOCAL_ZIP", "GOOGLE_DRIVE", "PDF_EXPORT", "DOCX_EXPORT"] },
+        "status": { "type": "string", "enum": ["COMPLETED", "FAILED", "REQUIRES_SETUP"] },
+        "itemCount": { "type": "integer" },
+        "fileName": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "provider", "status", "itemCount", "fileName", "sizeBytes", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user private profile and settings document."
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Journal entries scoped to the authenticated user."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "Notes scoped to the authenticated user."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Note folders scoped to the authenticated user."
+    },
+    "/users/{userId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/Attachment" },
+      "description": "Attachment metadata records scoped to the authenticated user."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupRecord" },
+      "description": "Backup and export history records scoped to the authenticated user."
+    }
+  }
+}

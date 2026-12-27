@@ -1,0 +1,246 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidFontFamily(font) {
+      return font is string && font in ['SERIF', 'SANS', 'CLASSIC', 'MONO'];
+    }
+
+    function isValidTextAlign(align) {
+      return align is string && align in ['START', 'CENTER', 'END'];
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.themeMode is string && data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+        isValidFontFamily(data.defaultFontFamily) &&
+        data.defaultFontSizeSp is int && data.defaultFontSizeSp >= 12 && data.defaultFontSizeSp <= 28 &&
+        data.backupFrequency is string && data.backupFrequency in ['OFF', 'DAILY', 'WEEKLY', 'MONTHLY'] &&
+        (!('privacyLockHint' in data) || (data.privacyLockHint is string && data.privacyLockHint.size() <= 200)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJournalEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidDateKey(data.dateKey) &&
+        data.title is string && data.title.size() <= 200 &&
+        data.contentHtml is string && data.contentHtml.size() <= 150000 &&
+        data.plainTextPreview is string && data.plainTextPreview.size() <= 400 &&
+        data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 200000 &&
+        isValidFontFamily(data.fontFamily) &&
+        data.fontSizeSp is int && data.fontSizeSp >= 12 && data.fontSizeSp <= 28 &&
+        isValidTextAlign(data.textAlign) &&
+        data.attachmentCount is int && data.attachmentCount >= 0 && data.attachmentCount <= 200 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidId(data.folderId) &&
+        data.title is string && data.title.size() <= 200 &&
+        data.contentHtml is string && data.contentHtml.size() <= 150000 &&
+        data.plainTextPreview is string && data.plainTextPreview.size() <= 400 &&
+        data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 200000 &&
+        data.pinned is bool &&
+        isValidFontFamily(data.fontFamily) &&
+        data.fontSizeSp is int && data.fontSizeSp >= 12 && data.fontSizeSp <= 28 &&
+        isValidTextAlign(data.textAlign) &&
+        data.attachmentCount is int && data.attachmentCount >= 0 && data.attachmentCount <= 200 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFolder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.defaultFolder is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAttachment(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.ownerType is string && data.ownerType in ['ENTRY', 'NOTE'] &&
+        isValidId(data.ownerId) &&
+        data.kind is string && data.kind in ['IMAGE', 'FILE'] &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 260 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 150 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 104857600 &&
+        data.localPath is string && data.localPath.size() >= 1 && data.localPath.size() <= 600 &&
+        data.widthFraction is number && data.widthFraction >= 0.25 && data.widthFraction <= 1.0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBackupRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.provider is string && data.provider in ['LOCAL_ZIP', 'GOOGLE_DRIVE', 'PDF_EXPORT', 'DOCX_EXPORT'] &&
+        data.status is string && data.status in ['COMPLETED', 'FAILED', 'REQUIRES_SETUP'] &&
+        data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 1000000 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 260 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2000000000 &&
+        data.note is string && data.note.size() <= 400 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'themeMode', 'defaultFontFamily', 'defaultFontSizeSp', 'backupFrequency', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'themeMode', 'defaultFontFamily', 'defaultFontSizeSp', 'backupFrequency', 'privacyLockHint', 'createdAt', 'updatedAt']);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'themeMode', 'defaultFontFamily', 'defaultFontSizeSp', 'backupFrequency', 'privacyLockHint', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Journal Entries (separate from notes)
+      match /entries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+          isValidJournalEntry(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'title', 'contentHtml', 'plainTextPreview', 'wordCount', 'fontFamily', 'fontSizeSp', 'textAlign', 'attachmentCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'title', 'contentHtml', 'plainTextPreview', 'wordCount', 'fontFamily', 'fontSizeSp', 'textAlign', 'attachmentCount', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) && isValidId(entryId) &&
+          isValidJournalEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'title', 'contentHtml', 'plainTextPreview', 'wordCount', 'fontFamily', 'fontSizeSp', 'textAlign', 'attachmentCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      // Notes (separate from journal entries)
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(noteId) &&
+          isValidNote(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'folderId', 'title', 'contentHtml', 'plainTextPreview', 'wordCount', 'pinned', 'fontFamily', 'fontSizeSp', 'textAlign', 'attachmentCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'folderId', 'title', 'contentHtml', 'plainTextPreview', 'wordCount', 'pinned', 'fontFamily', 'fontSizeSp', 'textAlign', 'attachmentCount', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) && isValidId(noteId) &&
+          isValidNote(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['folderId', 'title', 'contentHtml', 'plainTextPreview', 'wordCount', 'pinned', 'fontFamily', 'fontSizeSp', 'textAlign', 'attachmentCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      // Folders
+      match /folders/{folderId} {
+        allow get: if isOwner(userId) && isValidId(folderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(folderId) &&
+          isValidFolder(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'name', 'defaultFolder', 'sortOrder', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'defaultFolder', 'sortOrder', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) && isValidId(folderId) &&
+          isValidFolder(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().defaultFolder == existing().defaultFolder &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(folderId) && existing().defaultFolder == false;
+      }
+
+      // Attachment Metadata
+      match /attachments/{attachmentId} {
+        allow get: if isOwner(userId) && isValidId(attachmentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(attachmentId) &&
+          isValidAttachment(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'ownerType', 'ownerId', 'kind', 'fileName', 'mimeType', 'sizeBytes', 'localPath', 'widthFraction', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'ownerType', 'ownerId', 'kind', 'fileName', 'mimeType', 'sizeBytes', 'localPath', 'widthFraction', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) && isValidId(attachmentId) &&
+          isValidAttachment(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().ownerType == existing().ownerType &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'widthFraction', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(attachmentId);
+      }
+
+      // Backup & Export Records
+      match /backups/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(backupId) &&
+          isValidBackupRecord(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'provider', 'status', 'itemCount', 'fileName', 'sizeBytes', 'note', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'provider', 'status', 'itemCount', 'fileName', 'sizeBytes', 'note', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) && isValidId(backupId) &&
+          isValidBackupRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(backupId);
+      }
+    }
+  }
+}
